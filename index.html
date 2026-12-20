@@ -1,378 +1,694 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>歯抜けカウンター v2 完全版</title>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=JetBrains+Mono:wght@700&display=swap');
-    :root {
-      --bg:#0f1117; --surface:#1a1d26; --surface2:#222635; --border:#2e3347;
-      --text:#e8eaf0; --sub:#8890a8; --accent:#4fc3f7; --accent2:#00e5a0;
-      --warn:#ffa040; --danger:#ff5a5a;
-    }
-    *{box-sizing:border-box;margin:0;padding:0;}
-    body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
-    .header{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;gap:12px;}
-    .header-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
-    .header h1{font-size:16px;font-weight:700;}
-    .header .version{margin-left:auto;font-size:11px;color:var(--sub);background:var(--surface2);padding:3px 8px;border-radius:999px;border:1px solid var(--border);}
-    .layout{display:flex;height:calc(100vh - 61px);}
-    .sidebar{width:300px;min-width:300px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;transition:width 0.2s,min-width 0.2s;}
-    .sidebar.collapsed{width:0;min-width:0;}
-    .sidebar-toggle{position:absolute;left:300px;top:80px;z-index:10;width:20px;height:48px;background:var(--surface2);border:1px solid var(--border);border-left:none;border-radius:0 8px 8px 0;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:10px;transition:left 0.2s;}
-    .sidebar.collapsed ~ .sidebar-toggle{left:0;}
-    .tabs{display:flex;border-bottom:1px solid var(--border);flex-shrink:0;}
-    .tab-btn{flex:1;padding:10px 4px;font-size:12px;background:transparent;color:var(--sub);border:none;border-bottom:2px solid transparent;cursor:pointer;font-family:inherit;transition:all 0.15s;}
-    .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
-    .tab-content{display:none;flex:1;overflow-y:auto;padding:12px;}
-    .tab-content.active{display:block;}
-    .section-label{font-size:10px;color:var(--sub);letter-spacing:.08em;text-transform:uppercase;margin:14px 0 6px;}
-    .section-label:first-child{margin-top:0;}
-    .form-row{display:flex;gap:6px;margin-bottom:6px;}
-    .form-group{flex:1;display:flex;flex-direction:column;gap:3px;}
-    .form-group label{font-size:11px;color:var(--sub);}
-    .form-group input,.form-group select{background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:7px 9px;font-size:13px;font-family:'JetBrains Mono',monospace;width:100%;outline:none;transition:border-color .15s;}
-    .form-group input:focus,.form-group select:focus{border-color:var(--accent);}
-    .form-group select option{background:#1a1d26;}
-    .action-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border-bottom:1px solid var(--border);flex-shrink:0;}
-    .btn{border:none;border-radius:9px;padding:10px 12px;font-size:13px;font-family:'Noto Sans JP',sans-serif;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:opacity .15s,transform .1s;white-space:nowrap;}
-    .btn:active{transform:scale(.96);}
-    .btn:disabled{opacity:.4;cursor:not-allowed;}
-    .btn-primary{background:var(--accent);color:#0f1117;}
-    .btn-success{background:var(--accent2);color:#0f1117;}
-    .btn-warn{background:var(--warn);color:#0f1117;}
-    .btn-danger{background:var(--danger);color:#fff;}
-    .btn-ghost{background:var(--surface2);color:var(--text);border:1px solid var(--border);}
-    @keyframes pulse-btn{0%,100%{opacity:1;}50%{opacity:.7;}}
-    .main-area{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative;}
-    .result-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:16px;flex-shrink:0;}
-    .count-display{display:flex;align-items:baseline;gap:6px;}
-    .count-number{font-family:'JetBrains Mono',monospace;font-size:52px;font-weight:700;color:var(--accent2);line-height:1;letter-spacing:-2px;transition:color .3s;}
-    .count-number.danger{color:var(--danger);}
-    .count-label{font-size:13px;color:var(--sub);}
-    .status-pill{padding:4px 12px;border-radius:999px;font-size:12px;font-weight:700;background:var(--surface2);color:var(--sub);border:1px solid var(--border);transition:all .3s;}
-    .status-pill.ready{background:#1a2e1a;color:var(--accent2);border-color:var(--accent2);}
-    .status-pill.running{background:#2e1a00;color:var(--warn);border-color:var(--warn);animation:pulse-btn 1s infinite;}
-    .status-pill.camera{background:#0a1e2e;color:var(--accent);border-color:var(--accent);}
-    .result-detail{font-size:12px;color:var(--sub);margin-left:auto;text-align:right;}
-    .canvas-area{flex:1;overflow:auto;background:#080a0f;position:relative;}
-    canvas{display:block;touch-action:none;cursor:grab;background:#080a0f;max-width:100%;height:auto;}
-    canvas.grabbing{cursor:grabbing;}
-    canvas.resize-cursor{cursor:nwse-resize;}
-    .canvas-hint{position:absolute;bottom:12px;right:12px;background:rgba(15,17,23,.85);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:11px;color:var(--sub);pointer-events:none;}
-    .message-box{margin:10px 12px 0;padding:10px 12px;background:#2b1e10;border:1px solid #6b4d1f;border-radius:8px;color:#ffd89a;font-size:12px;display:none;line-height:1.6;}
-    .message-box.show{display:block;}
-    .log-list{list-style:none;}
-    .log-item{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;}
-    .log-time{font-family:'JetBrains Mono',monospace;color:var(--sub);font-size:11px;flex-shrink:0;width:58px;}
-    .log-count{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--accent2);width:36px;flex-shrink:0;}
-    .log-count.danger{color:var(--danger);}
-    .log-note{color:var(--sub);flex:1;font-size:11px;}
-    .log-clear-btn{width:100%;margin-top:10px;}
-    ::-webkit-scrollbar{width:6px;height:6px;}
-    ::-webkit-scrollbar-track{background:transparent;}
-    ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
-    .file-drop{border:2px dashed var(--border);border-radius:10px;padding:14px;text-align:center;cursor:pointer;color:var(--sub);font-size:12px;transition:border-color .15s,background .15s;position:relative;}
-    .file-drop:hover{border-color:var(--accent);background:rgba(79,195,247,.04);}
-    .file-drop input{position:absolute;inset:0;opacity:0;cursor:pointer;}
-    .file-drop .drop-icon{font-size:22px;margin-bottom:4px;}
-    .threshold-row{display:flex;align-items:center;gap:8px;margin-top:6px;}
-    .threshold-row label{font-size:12px;color:var(--sub);white-space:nowrap;}
-
-    .sidebar.mobile-open{
-      display:flex !important;
-      width:100% !important;
-      min-width:100% !important;
-      position:fixed !important;
-      top:61px !important;
-      bottom:56px !important;
-      left:0 !important;
-      z-index:100 !important;
-    }
-
-    @media(max-width:640px){
-      .sidebar{width:100%;min-width:100%;position:fixed;top:61px;bottom:56px;left:0;z-index:100;display:none;}
-      .sidebar-toggle{display:none;}
-      .count-number{font-size:38px;}
-      .layout{flex-direction:column;}
-      .mobile-bar{display:flex!important;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border);z-index:50;padding:8px 10px;gap:8px;}
-      .mobile-bar .btn{flex:1;font-size:12px;padding:10px 4px;}
-    }
-    @media(min-width:641px){.mobile-bar{display:none!important;}}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>歯抜けカウンター v3</title>
+<style>
+  :root{--bg:#101418;--panel:#1a2027;--line:#2c3540;--text:#e8edf2;--sub:#9fb0c0;--accent:#3fae5a;--warn:#e0a63f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+  header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+  header h1{font-size:17px;margin:0;flex:1}
+  #countWrap{text-align:center;min-width:110px}
+  #countNumber{font-size:44px;font-weight:800;line-height:1;color:var(--accent)}
+  #countLabel{font-size:11px;color:var(--sub)}
+  main{max-width:900px;margin:0 auto;padding:12px}
+  #stage{position:relative;background:#000;border-radius:10px;overflow:hidden;touch-action:none}
+  #view{display:block;width:100%;height:auto}
+  #overlay{position:absolute;inset:0;width:100%;height:100%}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
+  button{background:#242e39;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:11px 16px;font-size:15px;cursor:pointer}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  button:disabled{opacity:.45}
+  #message{display:none;background:#3a2a12;border:1px solid var(--warn);color:#ffd9a0;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:14px}
+  #message.show{display:block}
+  #status{color:var(--sub);font-size:13px;margin:6px 2px}
+  section,details{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:12px 0}
+  section h2{font-size:15px;margin:0 0 10px}
+  summary{cursor:pointer;font-size:15px;font-weight:600}
+  .note{color:var(--sub);font-size:13px;line-height:1.6}
+  #refList{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .refItem{position:relative;width:96px}
+  .refItem img{width:96px;height:auto;border-radius:6px;border:1px solid var(--line);display:block}
+  .refItem button{position:absolute;top:2px;right:2px;padding:2px 8px;font-size:12px;background:rgba(0,0,0,.65)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-top:12px}
+  label{font-size:13px;color:var(--sub);display:block}
+  input[type=number],select{width:100%;margin-top:4px;background:#12181f;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px;font-size:15px}
+  input[type=range]{width:100%}
+  .val{color:var(--text);font-weight:600}
+  #logList{list-style:none;margin:8px 0 0;padding:0;max-height:220px;overflow:auto}
+  #logList li{display:flex;gap:14px;padding:6px 2px;border-bottom:1px solid var(--line);font-size:14px}
+  #logList .t{color:var(--sub)}
+  #logList .c{font-weight:700;margin-left:auto}
+  .presetRow{display:flex;gap:8px;flex-wrap:wrap}
+</style>
 </head>
 <body>
-<div class="header">
-  <div class="header-icon">🔍</div>
-  <div><h1>歯抜けカウンター</h1></div>
-  <span class="version">ver 2.2 完全版</span>
-</div>
-<div class="layout">
-  <div class="sidebar" id="sidebar">
-    <div class="action-grid">
-      <button class="btn btn-ghost" id="startCameraBtn">📷 カメラ開始</button>
-      <button class="btn btn-success" id="startRealtimeBtn">🔴 スタート</button>
-      <button class="btn btn-warn" id="stopRealtimeBtn">⏹ ストップ</button>
-      <button class="btn btn-ghost" id="resetImageBtn">🔄 画像再表示</button>
-      <button class="btn btn-ghost" id="createBoxBtn">⬜ 枠を更新</button>
-    </div>
-    <div class="tabs">
-      <button class="tab-btn active" data-tab="source">入力</button>
-      <button class="tab-btn" data-tab="detect">検出</button>
-      <button class="tab-btn" data-tab="filter">フィルタ</button>
-      <button class="tab-btn" data-tab="log">履歴</button>
-    </div>
-    <div class="tab-content active" id="tab-source">
-      <div id="messageBox" class="message-box"></div>
-      <div class="section-label">基準画像（最大10枚・差分用・任意）</div>
-      <div class="file-drop"><div class="drop-icon">📋</div><div>基準画像を最大10枚選択</div><input type="file" id="refFileInput" accept="image/png,image/jpeg,image/webp,image/bmp" multiple /></div>
-      <div style="margin-top:8px;font-size:11px;color:var(--sub);line-height:1.6;" id="refFileCount">基準画像: 0枚</div>
-      <div class="section-label">検出枠の位置・サイズ</div>
-      <div class="form-row">
-        <div class="form-group"><label>X 位置</label><input type="number" id="startX" value="50" /></div>
-        <div class="form-group"><label>Y 位置</label><input type="number" id="startY" value="50" /></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>幅</label><input type="number" id="boxW" value="350" /></div>
-        <div class="form-group"><label>高さ</label><input type="number" id="boxH" value="250" /></div>
-      </div>
-      <div class="section-label">アラートしきい値</div>
-      <div class="threshold-row">
-        <label>不良品が</label>
-        <div class="form-group" style="flex:0 0 65px"><input type="number" id="alertThreshold" value="0" min="0" /></div>
-        <label>個超で警告</label>
-      </div>
-      <div class="section-label">設定の保存</div>
-      <div class="form-row">
-        <button class="btn btn-ghost" style="flex:1" id="saveSettingsBtn">💾 保存</button>
-        <button class="btn btn-ghost" style="flex:1" id="loadSettingsBtn">📂 読込</button>
-        <button class="btn btn-danger" style="flex:0 0 auto;padding:10px 12px;" id="clearSettingsBtn">🗑</button>
-      </div>
-    </div>
-    <div class="tab-content" id="tab-detect">
-      <div class="section-label">検出方法</div>
-      <div class="form-group"><label>方法</label>
-        <select id="methodSelect">
-          <option value="brightness">明るさ閾値</option>
-          <option value="contrast">局所コントラスト</option>
-          <option value="referenceDiff">基準画像との差分</option>
-          <option value="hybrid" selected>高精度ハイブリッド</option>
-        </select>
-      </div>
-      <div class="form-group" style="margin-top:8px"><label>検出対象</label>
-        <select id="detectMode">
-          <option value="dark" selected>暗い丸（黒丸）</option>
-          <option value="bright">明るい丸（白丸）</option>
-        </select>
-      </div>
-      <div class="section-label">しきい値</div>
-      <div class="form-row">
-        <div class="form-group"><label>明るさ (0-255)</label><input type="number" id="threshold" value="90" min="0" max="255" /></div>
-        <div class="form-group"><label>差分 (0-255)</label><input type="number" id="diffThreshold" value="30" min="0" max="255" /></div>
-      </div>
-      <div class="form-group"><label>局所コントラスト</label><input type="number" id="contrastThreshold" value="16" min="0" max="255" /></div>
-      <div class="form-group" style="margin-top:8px"><label>統合距離 (px)</label><input type="number" id="mergeDistance" value="12" min="0" /></div>
-    </div>
-    <div class="tab-content" id="tab-filter">
-      <div class="section-label">面積フィルタ（px²）</div>
-      <div class="form-row">
-        <div class="form-group"><label>最小面積</label><input type="number" id="minArea" value="80" min="1" /></div>
-        <div class="form-group"><label>最大面積</label><input type="number" id="maxArea" value="2500" min="1" /></div>
-      </div>
-      <div class="section-label">直径フィルタ（px）</div>
-      <div class="form-row">
-        <div class="form-group"><label>最小直径</label><input type="number" id="minDiameter" value="8" min="1" /></div>
-        <div class="form-group"><label>最大直径</label><input type="number" id="maxDiameter" value="80" min="1" /></div>
-      </div>
-      <div class="section-label">円形度</div>
-      <div class="form-group"><label>最小円形度（0〜1）</label><input type="number" id="minCircularity" value="0.45" min="0" max="1" step="0.01" /></div>
-      <div style="margin-top:8px;font-size:11px;color:var(--sub);line-height:1.6;">1.0 = 完全な円。値を下げると楕円や変形した丸も検出します。</div>
-    </div>
-    <div class="tab-content" id="tab-log">
-      <ul class="log-list" id="logList"><li style="color:var(--sub);font-size:12px;padding:8px 0;">解析を実行すると履歴が記録されます</li></ul>
-      <button class="btn btn-ghost log-clear-btn" id="clearLogBtn">🗑 履歴をクリア</button>
-    </div>
+<header>
+  <h1>歯抜けカウンター</h1>
+  <div id="countWrap"><div id="countNumber">—</div><div id="countLabel">検出数</div></div>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="view" width="640" height="480"></canvas>
+    <canvas id="overlay"></canvas>
   </div>
-  <button class="sidebar-toggle" id="sidebarToggle">◀</button>
-  <div class="main-area">
-    <div class="result-bar">
-      <div class="count-display">
-        <div class="count-number" id="countNumber">—</div>
-        <div class="count-label">個<br>検出</div>
-      </div>
-      <span class="status-pill" id="statusPill">待機中</span>
-      <div class="result-detail" id="detailText">カメラを開始してください</div>
-    </div>
-    <div class="canvas-area" id="canvasArea">
-      <canvas id="canvas"></canvas>
-      <div class="canvas-hint">枠をドラッグ → 移動　右下角をドラッグ → リサイズ</div>
-    </div>
+  <div id="status">カメラを開始するか、写真を選んでください。枠はドラッグで移動、四隅で大きさ変更できます。</div>
+  <div id="message"></div>
+  <div class="bar">
+    <button id="cameraBtn" class="primary">カメラ開始</button>
+    <button id="freezeBtn" disabled>静止</button>
+    <button id="photoBtn">写真を選ぶ</button>
+    <input type="file" id="photoInput" accept="image/*" hidden>
+    <button id="recordBtn">この数を記録</button>
   </div>
-</div>
-<div class="mobile-bar">
-  <button class="btn btn-ghost" id="mobileSettingsBtn">⚙ 設定</button>
-  <button class="btn btn-success" id="mobileStartBtn">🔴 開始</button>
-  <button class="btn btn-warn" id="mobileStopBtn">⏹</button>
-</div>
+  <section>
+    <h2>参考画像（精度アップ用）</h2>
+    <div class="note">正常な状態（歯抜けがない／少ない状態）で枠を合わせ、「今の枠を参考に登録」を数枚押してください。参考画像があると、明暗だけでは拾ってしまう影や汚れを差分で除けます。登録は最大10枚、端末内に保存されます。</div>
+    <div class="bar" style="margin-bottom:0">
+      <button id="addRefBtn">今の枠を参考に登録</button>
+      <button id="addRefFileBtn">画像ファイルから登録</button>
+      <input type="file" id="refInput" accept="image/*" multiple hidden>
+      <span class="note" id="refCount">参考画像：0枚</span>
+    </div>
+    <div id="refList"></div>
+  </section>
+  <section>
+    <h2>かんたん設定</h2>
+    <div class="presetRow">
+      <button data-preset="easy">かんたん</button>
+      <button data-preset="standard">標準</button>
+      <button data-preset="precise">高精度（参考画像あり）</button>
+    </div>
+    <div class="grid">
+      <label>検出対象
+        <select id="modeSel">
+          <option value="dark">暗い丸（影・穴）</option>
+          <option value="bright">明るい丸</option>
+        </select>
+      </label>
+      <label>感度 <span class="val" id="sensVal"></span>
+        <input type="range" id="sensRange" min="10" max="90" step="1">
+      </label>
+    </div>
+  </section>
+  <details>
+    <summary>詳細設定</summary>
+    <div class="grid">
+      <label>明暗しきい値 <span class="val" id="thrVal"></span>
+        <input type="range" id="thrRange" min="5" max="120" step="1"></label>
+      <label>差分しきい値 <span class="val" id="diffVal"></span>
+        <input type="range" id="diffRange" min="5" max="120" step="1"></label>
+      <label>最小直径（解析px）<input type="number" id="minDia" min="2" max="200"></label>
+      <label>最大直径（解析px）<input type="number" id="maxDia" min="4" max="400"></label>
+      <label>円形度の下限（0〜1）<input type="number" id="minCirc" min="0" max="1" step="0.05"></label>
+      <label>近い検出をまとめる距離（解析px）<input type="number" id="mergeDist" min="0" max="100"></label>
+      <label>解析間隔（ms）<input type="number" id="intervalMs" min="80" max="2000" step="10"></label>
+    </div>
+    <div class="bar">
+      <button id="saveSettingsBtn">設定を保存</button>
+      <button id="resetSettingsBtn">設定を初期化</button>
+    </div>
+    <div class="note" id="settingsNote"></div>
+  </details>
+  <section>
+    <h2>記録</h2>
+    <div class="bar" style="margin-top:0">
+      <button id="csvBtn">CSV出力</button>
+      <button id="clearLogBtn">記録を消す</button>
+    </div>
+    <ul id="logList"></ul>
+  </section>
+</main>
 <script>
-const STORAGE_KEY='defectCounter_v2';
-const HANDLE_MARGIN=14, MIN_SIZE=20;
-const refFileInput=document.getElementById('refFileInput');
-const refFileCount=document.getElementById('refFileCount');
-const startXInput=document.getElementById('startX');
-const startYInput=document.getElementById('startY');
-const boxWInput=document.getElementById('boxW');
-const boxHInput=document.getElementById('boxH');
-const methodSelect=document.getElementById('methodSelect');
-const detectModeSelect=document.getElementById('detectMode');
-const thresholdInput=document.getElementById('threshold');
-const diffThresholdInput=document.getElementById('diffThreshold');
-const contrastThresholdInput=document.getElementById('contrastThreshold');
-const minAreaInput=document.getElementById('minArea');
-const maxAreaInput=document.getElementById('maxArea');
-const minCircularityInput=document.getElementById('minCircularity');
-const minDiameterInput=document.getElementById('minDiameter');
-const maxDiameterInput=document.getElementById('maxDiameter');
-const mergeDistanceInput=document.getElementById('mergeDistance');
-const alertThresholdInput=document.getElementById('alertThreshold');
-const countNumber=document.getElementById('countNumber');
-const statusPill=document.getElementById('statusPill');
-const detailText=document.getElementById('detailText');
-const logList=document.getElementById('logList');
-const canvas=document.getElementById('canvas');
-const ctx=canvas.getContext('2d',{willReadFrequently:true});
-const sidebar=document.getElementById('sidebar');
-const sidebarToggle=document.getElementById('sidebarToggle');
-const messageBox=document.getElementById('messageBox');
-const img=new Image();
-const refImages=[];
-const video=document.createElement('video');
-video.autoplay=true; video.playsInline=true; video.muted=true;
-let imageLoaded=false,refLoaded=false,mediaStream=null,cameraActive=false;
-let realtimeRunning=false,animationId=null,box=null,logEntries=[];
-let currentImageUrl=null,currentRefImageUrls=[];
-const dragState={active:false,mode:null,startX:0,startY:0,origX:0,origY:0,origW:0,origH:0};
+"use strict";
+// === CORE START ===
+// DOMに依存しない検出コア（単体確認用に切り出し可能）
+function clampNum(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+function detect(gray, w, h, refs, opts) {
+  const n = w * h;
+  // 局所背景: 分離型ボックスぼかし（横→縦のスライディングウィンドウ）
+  const r = Math.max(6, Math.round(Math.min(w, h) / 12));
+  const tmp = new Float32Array(n), bg = new Float32Array(n);
+  for (let y = 0; y < h; y++) {
+    let sum = 0;
+    for (let x = -r; x <= r; x++) sum += gray[y * w + Math.min(w - 1, Math.max(0, x))];
+    for (let x = 0; x < w; x++) {
+      tmp[y * w + x] = sum / (2 * r + 1);
+      const xa = Math.max(0, x - r), xb = Math.min(w - 1, x + r + 1);
+      sum += gray[y * w + xb] - gray[y * w + xa];
+    }
+  }
+  for (let x = 0; x < w; x++) {
+    let sum = 0;
+    for (let y = -r; y <= r; y++) sum += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+    for (let y = 0; y < h; y++) {
+      bg[y * w + x] = sum / (2 * r + 1);
+      const ya = Math.max(0, y - r), yb = Math.min(h - 1, y + r + 1);
+      sum += tmp[yb * w + x] - tmp[ya * w + x];
+    }
+  }
+  const mask = new Uint8Array(n);
+  const useRef = !!(refs && opts.useRef);
+  const S = 2; // 参考差分の位置ずれ探索範囲
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const dev = opts.mode === "dark" ? bg[i] - gray[i] : gray[i] - bg[i];
+      if (dev < opts.threshold) continue;
+      if (useRef) {
+        // 候補画素だけ、±2pxずらした参考との最小差分で確認する
+        // どれかのずれ位置で参考と一致すれば「いつもの模様」として除外
+        let matchesRef = false;
+        for (let dy = -S; dy <= S && !matchesRef; dy++) {
+          const ry = Math.min(h - 1, Math.max(0, y + dy));
+          for (let dx = -S; dx <= S; dx++) {
+            const rx = Math.min(w - 1, Math.max(0, x + dx));
+            const j = ry * w + rx;
+            if (Math.abs(gray[i] - refs.mean[j]) <= opts.diffThreshold + refs.std[j] * 1.5) { matchesRef = true; break; }
+          }
+        }
+        if (matchesRef) continue;
+      }
+      mask[i] = 1;
+    }
+  }
+  const label = new Int32Array(n).fill(-1);
+  const comps = [];
+  const stack = [];
+  for (let i = 0; i < n; i++) {
+    if (!mask[i] || label[i] >= 0) continue;
+    const id = comps.length;
+    let area = 0, sx = 0, sy = 0, minX = w, maxX = 0, minY = h, maxY = 0, perim = 0;
+    stack.length = 0; stack.push(i); label[i] = id;
+    while (stack.length) {
+      const p = stack.pop();
+      const px = p % w, py = (p / w) | 0;
+      area++; sx += px; sy += py;
+      if (px < minX) minX = px; if (px > maxX) maxX = px;
+      if (py < minY) minY = py; if (py > maxY) maxY = py;
+      const nb = [px > 0 ? p - 1 : -1, px < w - 1 ? p + 1 : -1,
+                  py > 0 ? p - w : -1, py < h - 1 ? p + w : -1];
+      for (const q of nb) {
+        if (q < 0 || !mask[q]) { perim++; continue; }
+        if (label[q] < 0) { label[q] = id; stack.push(q); }
+      }
+    }
+    comps.push({ area, cx: sx / area, cy: sy / area,
+                 bw: maxX - minX + 1, bh: maxY - minY + 1, perim });
+  }
+  const minArea = Math.PI * Math.pow(opts.minDia / 2, 2) * 0.5;
+  const maxArea = Math.PI * Math.pow(opts.maxDia / 2, 2) * 1.6;
+  let items = comps.filter(c => {
+    if (c.area < minArea || c.area > maxArea) return false;
+    const dia = Math.sqrt(4 * c.area / Math.PI);
+    if (dia < opts.minDia || dia > opts.maxDia) return false;
+    const circ = c.perim > 0 ? 4 * Math.PI * c.area / (c.perim * c.perim) : 0;
+    if (circ < opts.minCirc) return false;
+    const aspect = Math.max(c.bw, c.bh) / Math.max(1, Math.min(c.bw, c.bh));
+    if (aspect > 2.2) return false;
+    c.dia = dia; c.circ = circ;
+    return true;
+  });
+  if (opts.mergeDist > 0) {
+    const clusters = [];
+    for (const it of items) {
+      const hit = clusters.find(c =>
+        Math.hypot(c.cx - it.cx, c.cy - it.cy) <= opts.mergeDist);
+      if (hit) {
+        const total = hit.area + it.area;
+        hit.cx = (hit.cx * hit.area + it.cx * it.area) / total;
+        hit.cy = (hit.cy * hit.area + it.cy * it.area) / total;
+        hit.area = total;
+        hit.dia = Math.sqrt(4 * total / Math.PI);
+      } else clusters.push(Object.assign({}, it));
+    }
+    items = clusters;
+  }
+  return items;
+}
+function buildRefStats(grays, w, h) {
+  const n = w * h, m = grays.length;
+  const mean = new Float32Array(n), std = new Float32Array(n);
+  for (const g of grays) for (let i = 0; i < n; i++) mean[i] += g[i] / m;
+  if (m > 1) {
+    for (const g of grays) for (let i = 0; i < n; i++) {
+      const d = g[i] - mean[i]; std[i] += d * d / m;
+    }
+    for (let i = 0; i < n; i++) std[i] = Math.sqrt(std[i]);
+  }
+  return { mean, std };
+}
+// === CORE END ===
 
-function showMessage(text){messageBox.textContent=text;messageBox.classList.add('show');}
-function clearMessage(){messageBox.textContent='';messageBox.classList.remove('show');}
-function revokeUrl(url){if(url) URL.revokeObjectURL(url);}
-function isUnsupportedFile(file){const name=(file.name||'').toLowerCase();const type=(file.type||'').toLowerCase();return type.includes('heic') || type.includes('heif') || name.endsWith('.heic') || name.endsWith('.heif');}
-sidebarToggle.addEventListener('click',()=>{sidebar.classList.toggle('collapsed');const c=sidebar.classList.contains('collapsed');sidebarToggle.textContent=c?'▶':'◀';sidebarToggle.style.left=c?'0px':'300px';});
-document.querySelectorAll('.tab-btn').forEach(btn=>{btn.addEventListener('click',()=>{document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));btn.classList.add('active');document.getElementById('tab-'+btn.dataset.tab).classList.add('active');});});
-function getSettings(){return{startX:+startXInput.value,startY:+startYInput.value,boxW:+boxWInput.value,boxH:+boxHInput.value,method:methodSelect.value,detectMode:detectModeSelect.value,threshold:+thresholdInput.value,diffThreshold:+diffThresholdInput.value,contrastThreshold:+contrastThresholdInput.value,minArea:+minAreaInput.value,maxArea:+maxAreaInput.value,minCircularity:+minCircularityInput.value,minDiameter:+minDiameterInput.value,maxDiameter:+maxDiameterInput.value,mergeDistance:+mergeDistanceInput.value,alertThreshold:+alertThresholdInput.value,box};}
-function applySettings(s){startXInput.value=s.startX??50;startYInput.value=s.startY??50;boxWInput.value=s.boxW??350;boxHInput.value=s.boxH??250;methodSelect.value=s.method??'hybrid';detectModeSelect.value=s.detectMode??'dark';thresholdInput.value=s.threshold??90;diffThresholdInput.value=s.diffThreshold??30;contrastThresholdInput.value=s.contrastThreshold??16;minAreaInput.value=s.minArea??80;maxAreaInput.value=s.maxArea??2500;minCircularityInput.value=s.minCircularity??0.45;minDiameterInput.value=s.minDiameter??8;maxDiameterInput.value=s.maxDiameter??80;mergeDistanceInput.value=s.mergeDistance??12;alertThresholdInput.value=s.alertThreshold??0;}
-function saveSettings(){localStorage.setItem(STORAGE_KEY,JSON.stringify(getSettings()));showDetail('設定を保存しました');}
-function loadSettings(){const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return;try{const s=JSON.parse(raw);applySettings(s);box=s.box||null;if(imageLoaded)redraw();}catch(e){}}
-function clearSettings(){localStorage.removeItem(STORAGE_KEY);showDetail('設定を削除しました');}
-document.getElementById('saveSettingsBtn').addEventListener('click',saveSettings);
-document.getElementById('loadSettingsBtn').addEventListener('click',()=>{loadSettings();if(!box)createOrUpdateBox();redraw();showDetail('設定を読み込みました');});
-document.getElementById('clearSettingsBtn').addEventListener('click',clearSettings);
-function setStatus(type,text){statusPill.className='status-pill '+type;statusPill.textContent=text;}
-function showDetail(text){detailText.textContent=text;}
-function updateCount(n){if(n===null){countNumber.textContent='—';countNumber.className='count-number';return;}countNumber.textContent=n;const a=+alertThresholdInput.value;countNumber.className='count-number'+(n>a&&a>=0?' danger':'');}
-function addLog(count){const now=new Date();const time=now.toTimeString().slice(0,8);const a=+alertThresholdInput.value;logEntries.unshift({time,count,over:count>a&&a>=0});if(logEntries.length>100)logEntries.pop();renderLog();}
-function renderLog(){if(!logEntries.length){logList.innerHTML='<li style="color:var(--sub);font-size:12px;padding:8px 0;">解析を実行すると履歴が記録されます</li>';return;}logList.innerHTML=logEntries.map(e=>`<li class="log-item"><span class="log-time">${e.time}</span><span class="log-count${e.over?' danger':''}">${e.count}個</span><span class="log-note">${e.over?'⚠ しきい値超過':'正常'}</span></li>`).join('');}
-document.getElementById('clearLogBtn').addEventListener('click',()=>{logEntries=[];renderLog();});
-function createOrUpdateBox(){box={x:+startXInput.value,y:+startYInput.value,w:+boxWInput.value,h:+boxHInput.value,count:0};redraw();}
-function syncInputsFromBox(){if(!box)return;startXInput.value=Math.round(box.x);startYInput.value=Math.round(box.y);boxWInput.value=Math.round(box.w);boxHInput.value=Math.round(box.h);}
-function loadImageFromFile(file){clearMessage();if(isUnsupportedFile(file)){imageLoaded=false;showMessage('HEIC/HEIF画像はこのHTMLで読み込めない場合があります。JPGかPNGに変換してから選んでください。');showDetail('画像形式が未対応です');setStatus('', '待機中');return;}revokeUrl(currentImageUrl);currentImageUrl=URL.createObjectURL(file);img.onload=()=>{canvas.width=img.naturalWidth||img.width;canvas.height=img.naturalHeight||img.height;imageLoaded=true;if(!box)createOrUpdateBox();redraw();setStatus('ready','画像読込済み');showDetail('画像を読み込みました。枠をドラッグで調整してから解析してください。');};img.onerror=()=>{imageLoaded=false;showMessage('画像の読み込みに失敗しました。JPG/PNG/WebP/BMPで試してください。');showDetail('画像を読み込めませんでした');setStatus('', '待機中');};img.src=currentImageUrl;}
-async function loadReferenceFromFiles(fileList){
+const $ = id => document.getElementById(id);
+const view = $("view"), vctx = view.getContext("2d", { willReadFrequently: true });
+const overlay = $("overlay"), octx = overlay.getContext("2d");
+const ANALYSIS_W = 320;
+const SETTINGS_KEY = "defectCounter_v3";
+const LOG_KEY = "defectCounter_v3_log";
+const REF_KEY = "defectCounter_v3_refs";
+const DEFAULTS = { mode: "dark", sensitivity: 50, threshold: 28, diffThreshold: 22,
+                   minDia: 6, maxDia: 60, minCirc: 0.35, mergeDist: 10, intervalMs: 200 };
+let settings = Object.assign({}, DEFAULTS);
+let stream = null, video = null, photoImg = null, frozen = null;
+let sourceKind = null;
+let box = null;
+let lastItems = [], lastCount = null, analyzeTimer = null, analyzing = false;
+let refImages = [];
+let refStats = null, refStatsSize = null;
+
+function showMessage(t) { const m = $("message"); m.textContent = t; m.classList.add("show"); }
+function clearMessage() { $("message").classList.remove("show"); }
+function setStatus(t) { $("status").textContent = t; }
+function currentSourceSize() {
+  if (sourceKind === "camera" && video) return { w: video.videoWidth, h: video.videoHeight };
+  if (sourceKind === "photo" && photoImg) return { w: photoImg.naturalWidth, h: photoImg.naturalHeight };
+  if (sourceKind === "frozen" && frozen) return { w: frozen.width, h: frozen.height };
+  return null;
+}
+function ensureBox() {
+  if (box) return;
+  box = { x: view.width * 0.15, y: view.height * 0.15, w: view.width * 0.7, h: view.height * 0.7 };
+}
+function clampBox() {
+  const min = 40;
+  box.w = clampNum(box.w, min, view.width, min);
+  box.h = clampNum(box.h, min, view.height, min);
+  box.x = clampNum(box.x, 0, Math.max(0, view.width - box.w), 0);
+  box.y = clampNum(box.y, 0, Math.max(0, view.height - box.h), 0);
+}
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+function grabGray() {
+  const scale = ANALYSIS_W / box.w;
+  const aw = ANALYSIS_W, ah = Math.max(8, Math.round(box.h * scale));
+  const c = document.createElement("canvas"); c.width = aw; c.height = ah;
+  const cx = c.getContext("2d", { willReadFrequently: true });
+  cx.drawImage(view, box.x, box.y, box.w, box.h, 0, 0, aw, ah);
+  const data = cx.getImageData(0, 0, aw, ah).data;
+  const gray = new Uint8Array(aw * ah);
+  for (let i = 0; i < aw * ah; i++) {
+    gray[i] = (data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114) | 0;
+  }
+  return { gray, w: aw, h: ah, canvas: c };
+}
+async function rebuildRefStats(aw, ah) {
+  if (!refImages.length) { refStats = null; refStatsSize = null; return; }
+  if (refStats && refStatsSize && refStatsSize.w === aw && refStatsSize.h === ah) return;
+  const grays = [];
+  for (const ref of refImages) {
+    const img = await loadImage(ref.dataUrl);
+    const c = document.createElement("canvas"); c.width = aw; c.height = ah;
+    const cx = c.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(img, 0, 0, aw, ah);
+    const data = cx.getImageData(0, 0, aw, ah).data;
+    const gray = new Uint8Array(aw * ah);
+    for (let i = 0; i < aw * ah; i++) {
+      gray[i] = (data[i * 4] * 0.299 + data[i * 4 + 1] * 0.587 + data[i * 4 + 2] * 0.114) | 0;
+    }
+    grays.push(gray);
+  }
+  refStats = buildRefStats(grays, aw, ah);
+  refStatsSize = { w: aw, h: ah };
+}
+function drawFrame() {
+  const size = currentSourceSize();
+  if (!size || !size.w) return;
+  if (view.width !== size.w || view.height !== size.h) {
+    view.width = size.w; view.height = size.h;
+    if (box) clampBox();
+  }
+  const src = sourceKind === "camera" ? video : sourceKind === "photo" ? photoImg : frozen;
+  vctx.drawImage(src, 0, 0, view.width, view.height);
+}
+function drawOverlay(aw, ah) {
+  overlay.width = view.width; overlay.height = view.height;
+  octx.clearRect(0, 0, overlay.width, overlay.height);
+  if (!box) return;
+  octx.strokeStyle = "#3fae5a"; octx.lineWidth = Math.max(2, view.width / 300);
+  octx.strokeRect(box.x, box.y, box.w, box.h);
+  octx.fillStyle = "#3fae5a";
+  const hs = Math.max(14, view.width / 40);
+  for (const pt of [[box.x, box.y], [box.x + box.w, box.y],
+                    [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]]) {
+    octx.fillRect(pt[0] - hs / 2, pt[1] - hs / 2, hs, hs);
+  }
+  if (aw && ah) {
+    const sx = box.w / aw, sy = box.h / ah;
+    octx.strokeStyle = "#ffd23f"; octx.lineWidth = Math.max(2, view.width / 350);
+    lastItems.forEach((it, idx) => {
+      const cx = box.x + it.cx * sx, cy = box.y + it.cy * sy;
+      const rad = Math.max(6, it.dia / 2 * sx);
+      octx.beginPath(); octx.arc(cx, cy, rad, 0, Math.PI * 2); octx.stroke();
+      octx.fillStyle = "#ffd23f";
+      octx.font = "bold " + Math.max(13, view.width / 45) + "px sans-serif";
+      octx.fillText(String(idx + 1), cx + rad * 0.7, cy - rad * 0.7);
+    });
+  }
+}
+async function analyze() {
+  if (!sourceKind || !box || analyzing) return;
+  analyzing = true;
+  try {
+    drawFrame();
+    const g = grabGray();
+    await rebuildRefStats(g.w, g.h);
+    const thr = clampNum(settings.threshold * (100 - settings.sensitivity) / 50, 4, 160, 28);
+    lastItems = detect(g.gray, g.w, g.h, refStats, {
+      mode: settings.mode, threshold: thr,
+      diffThreshold: settings.diffThreshold,
+      minDia: settings.minDia, maxDia: settings.maxDia,
+      minCirc: settings.minCirc, mergeDist: settings.mergeDist,
+      useRef: !!refStats
+    });
+    lastCount = lastItems.length;
+    $("countNumber").textContent = lastCount;
+    drawOverlay(g.w, g.h);
+  } finally { analyzing = false; }
+}
+function startLoop() {
+  stopLoop();
+  analyze();
+  analyzeTimer = setInterval(analyze, clampNum(settings.intervalMs, 80, 2000, 200));
+}
+function stopLoop() { if (analyzeTimer) { clearInterval(analyzeTimer); analyzeTimer = null; } }
+
+$("cameraBtn").addEventListener("click", async () => {
   clearMessage();
-  refLoaded=false;
-  refImages.length=0;
-  currentRefImageUrls.forEach(revokeUrl);
-  currentRefImageUrls=[];
-  const files=Array.from(fileList||[]).slice(0,10);
-  if(!files.length){
-    refFileCount.textContent='基準画像: 0枚';
-    showDetail('基準画像を未設定にしました');
+  if (stream) { stopCamera(); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showMessage("このブラウザではカメラを使えません。写真を選んで数えてください。");
     return;
   }
-  for(const file of files){
-    if(isUnsupportedFile(file)){
-      showMessage('基準画像にHEIC/HEIFは使えません。JPGかPNGに変換してください。');
-      showDetail('基準画像形式が未対応です');
-      refFileCount.textContent=`基準画像: ${refImages.length}枚`;
-      return;
-    }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } }, audio: false });
+    video = document.createElement("video");
+    video.srcObject = stream; video.playsInline = true; video.muted = true;
+    await video.play();
+    sourceKind = "camera"; frozen = null;
+    $("cameraBtn").textContent = "カメラ停止";
+    $("freezeBtn").disabled = false; $("freezeBtn").textContent = "静止";
+    ensureBox();
+    setStatus("カメラ映像を表示中。枠を対象に合わせて数えます。");
+    startLoop();
+  } catch (e) {
+    stream = null;
+    showMessage("カメラを開始できませんでした（" + (e.name || e.message || e) +
+      "）。カメラの許可を確認するか、写真を選んでください。");
   }
-  try{
-    const loaded=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
-      const url=URL.createObjectURL(file);
-      const im=new Image();
-      im.onload=()=>resolve({img:im,url,name:file.name});
-      im.onerror=()=>{URL.revokeObjectURL(url);reject(new Error(file.name||'基準画像'));};
-      im.src=url;
-    })));
-    loaded.forEach(item=>{
-      refImages.push(item.img);
-      currentRefImageUrls.push(item.url);
+});
+function stopCamera() {
+  stopLoop();
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; video = null;
+  if (sourceKind === "camera") sourceKind = null;
+  $("cameraBtn").textContent = "カメラ開始";
+  $("freezeBtn").disabled = true;
+  setStatus("カメラを停止しました。");
+}
+$("freezeBtn").addEventListener("click", () => {
+  if (sourceKind === "camera") {
+    frozen = document.createElement("canvas");
+    frozen.width = view.width; frozen.height = view.height;
+    frozen.getContext("2d").drawImage(view, 0, 0);
+    sourceKind = "frozen"; stopLoop();
+    $("freezeBtn").textContent = "ライブに戻る";
+    setStatus("静止画で数えています。枠や設定を変えると数え直します。");
+    analyze();
+  } else if (sourceKind === "frozen" && stream) {
+    sourceKind = "camera"; frozen = null;
+    $("freezeBtn").textContent = "静止";
+    setStatus("カメラ映像を表示中。");
+    startLoop();
+  }
+});
+$("photoBtn").addEventListener("click", () => $("photoInput").click());
+$("photoInput").addEventListener("change", async e => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  clearMessage();
+  if (/heic|heif/i.test(file.type + file.name)) {
+    showMessage("HEIC/HEIFは読み込めない場合があります。JPGかPNGに変換して選んでください。");
+    return;
+  }
+  try {
+    photoImg = await loadImage(URL.createObjectURL(file));
+    stopCamera();
+    sourceKind = "photo"; frozen = null;
+    view.width = photoImg.naturalWidth; view.height = photoImg.naturalHeight;
+    box = null; ensureBox();
+    setStatus("写真を表示中。枠を対象に合わせてください。");
+    analyze();
+  } catch (err) {
+    showMessage("写真を読み込めませんでした。JPG/PNG/WebPで試してください。");
+  }
+});
+
+let drag = null;
+function stagePos(e) {
+  const rect = overlay.getBoundingClientRect();
+  return { x: (e.clientX - rect.left) / rect.width * view.width,
+           y: (e.clientY - rect.top) / rect.height * view.height, rect };
+}
+overlay.addEventListener("pointerdown", e => {
+  if (!box) return;
+  const p = stagePos(e);
+  const tol = Math.max(28, view.width / p.rect.width * 28);
+  const corners = [["nw", box.x, box.y], ["ne", box.x + box.w, box.y],
+                   ["sw", box.x, box.y + box.h], ["se", box.x + box.w, box.y + box.h]];
+  let mode = null;
+  for (const c of corners) {
+    if (Math.abs(p.x - c[1]) <= tol && Math.abs(p.y - c[2]) <= tol) { mode = c[0]; break; }
+  }
+  if (!mode && p.x >= box.x && p.x <= box.x + box.w && p.y >= box.y && p.y <= box.y + box.h) mode = "move";
+  if (!mode) return;
+  drag = { mode, startX: p.x, startY: p.y, orig: Object.assign({}, box) };
+  overlay.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+overlay.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const p = stagePos(e);
+  const dx = p.x - drag.startX, dy = p.y - drag.startY, o = drag.orig;
+  if (drag.mode === "move") { box.x = o.x + dx; box.y = o.y + dy; }
+  else {
+    if (drag.mode.indexOf("e") >= 0) box.w = o.w + dx;
+    if (drag.mode.indexOf("s") >= 0) box.h = o.h + dy;
+    if (drag.mode.indexOf("w") >= 0) { box.x = o.x + dx; box.w = o.w - dx; }
+    if (drag.mode.indexOf("n") >= 0) { box.y = o.y + dy; box.h = o.h - dy; }
+  }
+  clampBox(); drawOverlay();
+});
+overlay.addEventListener("pointerup", () => {
+  if (!drag) return;
+  drag = null;
+  refStats = null;
+  if (sourceKind && sourceKind !== "camera") analyze();
+});
+
+function renderRefs() {
+  $("refCount").textContent = "参考画像：" + refImages.length + "枚" +
+    (refImages.length ? "（差分で誤検出を除去中）" : "");
+  const list = $("refList"); list.innerHTML = "";
+  refImages.forEach((ref, i) => {
+    const div = document.createElement("div"); div.className = "refItem";
+    const img = document.createElement("img"); img.src = ref.dataUrl; img.alt = "参考" + (i + 1);
+    const btn = document.createElement("button"); btn.textContent = "削除";
+    btn.addEventListener("click", () => {
+      refImages.splice(i, 1); refStats = null;
+      saveRefs(); renderRefs();
+      if (sourceKind && sourceKind !== "camera") analyze();
     });
-    refLoaded=refImages.length>0;
-    refFileCount.textContent=`基準画像: ${refImages.length}枚`;
-    showDetail(`基準画像を${refImages.length}枚 読み込みました`);
-  }catch(e){
-    refLoaded=false;
-    refImages.length=0;
-    currentRefImageUrls.forEach(revokeUrl);
-    currentRefImageUrls=[];
-    refFileCount.textContent='基準画像: 0枚';
-    showMessage('基準画像の読み込みに失敗しました。JPG/PNG/WebP/BMPで試してください。');
-    showDetail('基準画像を読み込めませんでした');
-  }
+    div.append(img, btn); list.append(div);
+  });
 }
-async function startCamera(){try{clearMessage();stopRealtime();stopCameraTracks();mediaStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});video.srcObject=mediaStream;await video.play();canvas.width=video.videoWidth||1280;canvas.height=video.videoHeight||720;imageLoaded=true;cameraActive=true;if(!box)createOrUpdateBox();redraw();setStatus('camera','カメラ起動中');showDetail('枠を対象範囲に合わせてからスタートを押してください');}catch(e){setStatus('','待機中');showDetail('カメラを起動できませんでした。ブラウザの権限を確認してください。');showMessage('Androidでは「安全ではありません」と出る環境だと、file://直開きではカメラが使えないことがあります。https か localhost で開いてください。');}}
-function stopCameraTracks(){if(mediaStream){mediaStream.getTracks().forEach(t=>t.stop());mediaStream=null;}cameraActive=false;}
-function startRealtime(){if(!cameraActive){showDetail('先にカメラ開始を押してください');return;}if(!box)createOrUpdateBox();if(realtimeRunning)return;realtimeRunning=true;setStatus('running','リアルタイム認識中');runRealtimeLoop();}
-function stopRealtime(){realtimeRunning=false;if(animationId){cancelAnimationFrame(animationId);animationId=null;}if(cameraActive)setStatus('camera','カメラ起動中（停止）');else setStatus('','待機中');}
-function runRealtimeLoop(){if(!realtimeRunning)return;analyzeCurrentFrame(true);animationId=requestAnimationFrame(runRealtimeLoop);}
-function redraw(){if(!imageLoaded)return;ctx.clearRect(0,0,canvas.width,canvas.height);if(cameraActive&&video.readyState>=2)ctx.drawImage(video,0,0,canvas.width,canvas.height);else ctx.drawImage(img,0,0);drawBox();}
-function drawBox(){if(!box)return;ctx.save();ctx.strokeStyle='#4fc3f7';ctx.lineWidth=2;ctx.setLineDash([6,3]);ctx.strokeRect(box.x,box.y,box.w,box.h);ctx.setLineDash([]);ctx.fillStyle='rgba(79,195,247,0.04)';ctx.fillRect(box.x,box.y,box.w,box.h);const cnt=box.count||0;const a=+alertThresholdInput.value;const lc=cnt>a&&a>=0?'#ff5a5a':'#00e5a0';const lt=`${cnt}個`;ctx.font='bold 16px monospace';const tw=ctx.measureText(lt).width;ctx.fillStyle='rgba(15,17,23,.75)';ctx.fillRect(box.x,Math.max(0,box.y-26),tw+14,22);ctx.fillStyle=lc;ctx.fillText(lt,box.x+7,Math.max(16,box.y-9));ctx.fillStyle='#4fc3f7';ctx.fillRect(box.x+box.w-10,box.y+box.h-10,10,10);ctx.restore();}
-function getGrayAt(data,fw,x,y){const i=(y*fw+x)*4;return 0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];}
-function computeReferenceGray(w,h){
-  if(!refLoaded||!refImages.length)return null;
-  const tmp=document.createElement('canvas');
-  tmp.width=w;tmp.height=h;
-  const tc=tmp.getContext('2d',{willReadFrequently:true});
-  const sums=new Float32Array(w*h);
-  for(const refImg of refImages){
-    tc.clearRect(0,0,w,h);
-    tc.drawImage(refImg,0,0,w,h);
-    const d=tc.getImageData(0,0,w,h).data;
-    for(let i=0,p=0;i<sums.length;i++,p+=4){
-      sums[i]+=0.299*d[p]+0.587*d[p+1]+0.114*d[p+2];
+function saveRefs() {
+  try { localStorage.setItem(REF_KEY, JSON.stringify(refImages)); }
+  catch (e) { showMessage("参考画像を端末に保存できませんでした（容量不足の可能性）。このセッション中は使えます。"); }
+}
+function loadRefs() {
+  try {
+    const raw = localStorage.getItem(REF_KEY);
+    if (raw) refImages = JSON.parse(raw).slice(0, 10);
+  } catch (e) { refImages = []; }
+}
+function addRef(dataUrl) {
+  if (refImages.length >= 10) { showMessage("参考画像は最大10枚です。古いものを削除してください。"); return; }
+  refImages.push({ dataUrl }); refStats = null;
+  saveRefs(); renderRefs();
+  setStatus("参考画像を登録しました（" + refImages.length + "枚）。");
+  if (sourceKind && sourceKind !== "camera") analyze();
+}
+$("addRefBtn").addEventListener("click", () => {
+  if (!sourceKind || !box) { showMessage("先にカメラか写真で、正常な状態を表示してください。"); return; }
+  drawFrame();
+  addRef(grabGray().canvas.toDataURL("image/jpeg", 0.85));
+});
+$("addRefFileBtn").addEventListener("click", () => $("refInput").click());
+$("refInput").addEventListener("change", async e => {
+  const files = Array.from(e.target.files || []); e.target.value = "";
+  for (const file of files.slice(0, 10 - refImages.length)) {
+    try {
+      const img = await loadImage(URL.createObjectURL(file));
+      const c = document.createElement("canvas");
+      c.width = ANALYSIS_W;
+      c.height = Math.max(8, Math.round(ANALYSIS_W * img.naturalHeight / img.naturalWidth));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      addRef(c.toDataURL("image/jpeg", 0.85));
+    } catch (err) { showMessage("参考画像を読み込めませんでした: " + file.name); }
+  }
+});
+
+function syncSettingLabels() {
+  $("sensVal").textContent = settings.sensitivity;
+  $("thrVal").textContent = settings.threshold;
+  $("diffVal").textContent = settings.diffThreshold;
+}
+function readSettingsFromUI() {
+  settings = {
+    mode: $("modeSel").value === "bright" ? "bright" : "dark",
+    sensitivity: clampNum($("sensRange").value, 10, 90, DEFAULTS.sensitivity),
+    threshold: clampNum($("thrRange").value, 5, 120, DEFAULTS.threshold),
+    diffThreshold: clampNum($("diffRange").value, 5, 120, DEFAULTS.diffThreshold),
+    minDia: clampNum($("minDia").value, 2, 200, DEFAULTS.minDia),
+    maxDia: clampNum($("maxDia").value, 4, 400, DEFAULTS.maxDia),
+    minCirc: clampNum($("minCirc").value, 0, 1, DEFAULTS.minCirc),
+    mergeDist: clampNum($("mergeDist").value, 0, 100, DEFAULTS.mergeDist),
+    intervalMs: clampNum($("intervalMs").value, 80, 2000, DEFAULTS.intervalMs)
+  };
+  if (settings.maxDia < settings.minDia) settings.maxDia = settings.minDia;
+  syncSettingLabels();
+}
+function writeSettingsToUI() {
+  $("modeSel").value = settings.mode;
+  $("sensRange").value = settings.sensitivity;
+  $("thrRange").value = settings.threshold;
+  $("diffRange").value = settings.diffThreshold;
+  $("minDia").value = settings.minDia;
+  $("maxDia").value = settings.maxDia;
+  $("minCirc").value = settings.minCirc;
+  $("mergeDist").value = settings.mergeDist;
+  $("intervalMs").value = settings.intervalMs;
+  syncSettingLabels();
+}
+function onSettingsChanged() {
+  readSettingsFromUI();
+  if (sourceKind === "camera") startLoop();
+  else if (sourceKind) analyze();
+}
+["modeSel","sensRange","thrRange","diffRange","minDia","maxDia","minCirc","mergeDist","intervalMs"]
+  .forEach(id => $(id).addEventListener("input", onSettingsChanged));
+const PRESETS = {
+  easy:     { sensitivity: 55, threshold: 30, diffThreshold: 26, minDia: 7, maxDia: 70, minCirc: 0.3,  mergeDist: 12 },
+  standard: { sensitivity: 50, threshold: 28, diffThreshold: 22, minDia: 6, maxDia: 60, minCirc: 0.35, mergeDist: 10 },
+  precise:  { sensitivity: 45, threshold: 24, diffThreshold: 16, minDia: 5, maxDia: 55, minCirc: 0.45, mergeDist: 8 }
+};
+document.querySelectorAll("[data-preset]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    Object.assign(settings, PRESETS[btn.dataset.preset]);
+    writeSettingsToUI(); onSettingsChanged();
+    if (btn.dataset.preset === "precise" && !refImages.length) {
+      setStatus("高精度は参考画像があると効きます。正常な状態で参考に登録してください。");
     }
+  });
+});
+$("saveSettingsBtn").addEventListener("click", () => {
+  readSettingsFromUI();
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    $("settingsNote").textContent = "設定を保存しました。";
+  } catch (e) {
+    $("settingsNote").textContent = "設定を保存できませんでした: " + e.message;
   }
-  const out=new Float32Array(w*h);
-  const n=refImages.length;
-  for(let i=0;i<out.length;i++) out[i]=sums[i]/n;
-  return out;
+});
+$("resetSettingsBtn").addEventListener("click", () => {
+  settings = Object.assign({}, DEFAULTS);
+  try { localStorage.removeItem(SETTINGS_KEY); } catch (e) {}
+  writeSettingsToUI(); onSettingsChanged();
+  $("settingsNote").textContent = "設定を初期化しました。";
+});
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return;
+    settings = Object.assign({}, DEFAULTS, JSON.parse(raw));
+    settings.sensitivity = clampNum(settings.sensitivity, 10, 90, DEFAULTS.sensitivity);
+    settings.threshold = clampNum(settings.threshold, 5, 120, DEFAULTS.threshold);
+    settings.diffThreshold = clampNum(settings.diffThreshold, 5, 120, DEFAULTS.diffThreshold);
+    settings.minDia = clampNum(settings.minDia, 2, 200, DEFAULTS.minDia);
+    settings.maxDia = clampNum(settings.maxDia, 4, 400, DEFAULTS.maxDia);
+    settings.minCirc = clampNum(settings.minCirc, 0, 1, DEFAULTS.minCirc);
+    settings.mergeDist = clampNum(settings.mergeDist, 0, 100, DEFAULTS.mergeDist);
+    settings.intervalMs = clampNum(settings.intervalMs, 80, 2000, DEFAULTS.intervalMs);
+    if (settings.mode !== "bright") settings.mode = "dark";
+  } catch (e) {
+    $("settingsNote").textContent = "保存設定を読み込めなかったため初期値を使います。";
+  }
 }
-function dilate(mask,w,h){const out=new Uint8Array(mask.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let hit=0;for(let yy=-1;yy<=1&&!hit;yy++)for(let xx=-1;xx<=1;xx++){const nx=x+xx,ny=y+yy;if(nx<0||ny<0||nx>=w||ny>=h)continue;if(mask[ny*w+nx]){hit=1;break;}}out[y*w+x]=hit;}return out;}
-function erode(mask,w,h){const out=new Uint8Array(mask.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let hit=1;for(let yy=-1;yy<=1&&hit;yy++)for(let xx=-1;xx<=1;xx++){const nx=x+xx,ny=y+yy;if(nx<0||ny<0||nx>=w||ny>=h||!mask[ny*w+nx]){hit=0;break;}}out[y*w+x]=hit;}return out;}
-function openMask(m,w,h){return dilate(erode(m,w,h),w,h);}function closeMask(m,w,h){return erode(dilate(m,w,h),w,h);}
-function buildMask(gray,refGray,w,h){const method=methodSelect.value,dm=detectModeSelect.value;const thr=+thresholdInput.value,dThr=+diffThresholdInput.value,cThr=+contrastThresholdInput.value;const mask=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,g=gray[i];const b=dm==='dark'?g<thr:g>thr;let sum=0,cnt=0;for(let yy=-2;yy<=2;yy++)for(let xx=-2;xx<=2;xx++){const nx=x+xx,ny=y+yy;if(nx<0||ny<0||nx>=w||ny>=h||(xx===0&&yy===0))continue;sum+=gray[ny*w+nx];cnt++;}const lm=cnt?sum/cnt:g;const c=(dm==='dark'?lm-g:g-lm)>cThr;const d=refGray?Math.abs(g-refGray[i])>dThr:false;let hit=false;if(method==='brightness')hit=b;else if(method==='contrast')hit=c;else if(method==='referenceDiff')hit=d;else hit=refGray?((b&&c)||d):(b&&c);mask[i]=hit?1:0;}return closeMask(openMask(mask,w,h),w,h);}
-function findComponents(mask,w,h){const visited=new Uint8Array(mask.length);const qx=new Int32Array(mask.length),qy=new Int32Array(mask.length);const comps=[];for(let y=0;y<h;y++)for(let x=0;x<w;x++){const pos=y*w+x;if(!mask[pos]||visited[pos])continue;let head=0,tail=0;visited[pos]=1;qx[tail]=x;qy[tail]=y;tail++;let area=0,minX=x,minY=y,maxX=x,maxY=y,perimeter=0;while(head<tail){const cx=qx[head],cy=qy[head];head++;area++;if(cx<minX)minX=cx;if(cy<minY)minY=cy;if(cx>maxX)maxX=cx;if(cy>maxY)maxY=cy;for(const[nx,ny]of[[cx-1,cy],[cx+1,cy],[cx,cy-1],[cx,cy+1]])if(nx<0||ny<0||nx>=w||ny>=h||!mask[ny*w+nx])perimeter++;for(const[nx,ny]of[[cx-1,cy],[cx+1,cy],[cx,cy-1],[cx,cy+1],[cx-1,cy-1],[cx+1,cy-1],[cx-1,cy+1],[cx+1,cy+1]]){if(nx<0||ny<0||nx>=w||ny>=h)continue;const np=ny*w+nx;if(!mask[np]||visited[np])continue;visited[np]=1;qx[tail]=nx;qy[tail]=ny;tail++;}}const bw=maxX-minX+1,bh=maxY-minY+1,diameter=(bw+bh)/2,circularity=perimeter>0?(4*Math.PI*area)/(perimeter*perimeter):0;comps.push({minX,minY,maxX,maxY,area,perimeter,bw,bh,diameter,circularity,cx:(minX+maxX)/2,cy:(minY+maxY)/2});}return comps;}
-function filterAndMergeCircles(comps){const minArea=+minAreaInput.value,maxArea=+maxAreaInput.value,minCircularity=+minCircularityInput.value,minDiameter=+minDiameterInput.value,maxDiameter=+maxDiameterInput.value,mergeDist=+mergeDistanceInput.value;const filtered=comps.filter(c=>{const asp=Math.max(c.bw/Math.max(1,c.bh),c.bh/Math.max(1,c.bw));return c.area>=minArea&&c.area<=maxArea&&c.circularity>=minCircularity&&c.diameter>=minDiameter&&c.diameter<=maxDiameter&&asp<=1.8;});const merged=[];for(const c of filtered){let found=false;for(const m of merged){if(Math.hypot(c.cx-m.cx,c.cy-m.cy)<=mergeDist){m.minX=Math.min(m.minX,c.minX);m.minY=Math.min(m.minY,c.minY);m.maxX=Math.max(m.maxX,c.maxX);m.maxY=Math.max(m.maxY,c.maxY);m.cx=(m.minX+m.maxX)/2;m.cy=(m.minY+m.maxY)/2;found=true;break;}}if(!found)merged.push({...c});}return merged;}
-function drawCircles(x1,y1,circles){ctx.save();const a=+alertThresholdInput.value;const over=circles.length>a&&a>=0;circles.forEach((c,idx)=>{const cx=x1+(c.minX+c.maxX)/2,cy=y1+(c.minY+c.maxY)/2,r=Math.max(c.maxX-c.minX+1,c.maxY-c.minY+1)/2;ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fillStyle=over?'rgba(255,90,90,.18)':'rgba(0,229,160,.15)';ctx.fill();ctx.strokeStyle=over?'#ff5a5a':'#00e5a0';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle=over?'#ff5a5a':'#00e5a0';ctx.font='bold 13px monospace';ctx.fillText(String(idx+1),cx+4,cy-4);});ctx.restore();}
-function analyzeCurrentFrame(fromRealtime=false){try{if(!imageLoaded){showDetail('先にカメラを開始してください');return;}if(!box)createOrUpdateBox();redraw();const x1=Math.max(0,Math.floor(box.x)),y1=Math.max(0,Math.floor(box.y)),x2=Math.min(canvas.width,Math.floor(box.x+box.w)),y2=Math.min(canvas.height,Math.floor(box.y+box.h)),w=Math.max(1,x2-x1),h=Math.max(1,y2-y1);const imageData=ctx.getImageData(0,0,canvas.width,canvas.height);const gray=new Float32Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)gray[y*w+x]=getGrayAt(imageData.data,canvas.width,x1+x,y1+y);const refGray=computeReferenceGray(w,h);const mask=buildMask(gray,refGray,w,h);const comps=findComponents(mask,w,h);const circles=filterAndMergeCircles(comps);box.count=circles.length;drawCircles(x1,y1,circles);drawBox();updateCount(circles.length);const a=+alertThresholdInput.value;if(circles.length>a&&a>=0){showDetail(`⚠ 不良品 ${circles.length}個 検出 — しきい値（${a}個）を超えています`);}else{showDetail(`検出数: ${circles.length}個 — 正常範囲内`);}if(!fromRealtime){addLog(circles.length);if(cameraActive)setStatus('camera','手動解析完了（カメラ中）');else setStatus('ready','解析完了');}}catch(err){console.error(err);showMessage('解析中にエラーが発生しました。枠サイズを小さめにして試してください。');showDetail('解析エラー');}}
-function getCanvasPoint(e){const rect=canvas.getBoundingClientRect();const sx=canvas.width/rect.width,sy=canvas.height/rect.height;const cx=e.touches?e.touches[0].clientX:e.clientX,cy=e.touches?e.touches[0].clientY:e.clientY;return{x:(cx-rect.left)*sx,y:(cy-rect.top)*sy};}
-function pointerDown(e){if(!imageLoaded||!box)return;const p=getCanvasPoint(e);const inside=p.x>=box.x&&p.x<=box.x+box.w&&p.y>=box.y&&p.y<=box.y+box.h;if(!inside)return;e.preventDefault();const nr=Math.abs(p.x-(box.x+box.w))<=HANDLE_MARGIN,nb=Math.abs(p.y-(box.y+box.h))<=HANDLE_MARGIN;dragState.active=true;dragState.mode=(nr&&nb)?'resize':'move';dragState.startX=p.x;dragState.startY=p.y;dragState.origX=box.x;dragState.origY=box.y;dragState.origW=box.w;dragState.origH=box.h;canvas.className=dragState.mode==='resize'?'resize-cursor':'grabbing';}
-function pointerMove(e){if(!dragState.active||!box)return;e.preventDefault();const p=getCanvasPoint(e);const dx=p.x-dragState.startX,dy=p.y-dragState.startY;if(dragState.mode==='move'){box.x=dragState.origX+dx;box.y=dragState.origY+dy;}else{box.w=Math.max(MIN_SIZE,dragState.origW+dx);box.h=Math.max(MIN_SIZE,dragState.origH+dy);}syncInputsFromBox();redraw();}
-function pointerUp(){if(!dragState.active)return;dragState.active=false;canvas.className='';saveSettings();}
-document.getElementById('startCameraBtn').addEventListener('click',startCamera);
-document.getElementById('startRealtimeBtn').addEventListener('click',startRealtime);
-document.getElementById('stopRealtimeBtn').addEventListener('click',stopRealtime);
-document.getElementById('resetImageBtn').addEventListener('click',()=>{if(!imageLoaded)return;redraw();updateCount(null);setStatus('ready','画像再表示');showDetail('画像を再表示しました');});
-document.getElementById('createBoxBtn').addEventListener('click',()=>{if(!imageLoaded){showDetail('先にカメラを開始してください');return;}createOrUpdateBox();showDetail('枠を更新しました');});
-refFileInput.addEventListener('change',e=>{const files=e.target.files; loadReferenceFromFiles(files);});
-canvas.addEventListener('mousedown',pointerDown);canvas.addEventListener('mousemove',pointerMove);window.addEventListener('mouseup',pointerUp);canvas.addEventListener('touchstart',pointerDown,{passive:false});canvas.addEventListener('touchmove',pointerMove,{passive:false});window.addEventListener('touchend',pointerUp,{passive:false});
-document.getElementById('mobileSettingsBtn').addEventListener('click',()=>{sidebar.classList.toggle('mobile-open');});
-document.getElementById('mobileStartBtn').addEventListener('click',startRealtime);
-document.getElementById('mobileStopBtn').addEventListener('click',stopRealtime);
-window.addEventListener('beforeunload',()=>{stopRealtime();stopCameraTracks();revokeUrl(currentImageUrl);currentRefImageUrls.forEach(revokeUrl);});
-loadSettings();
+
+let logEntries = [];
+function loadLog() {
+  try { logEntries = JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); }
+  catch (e) { logEntries = []; }
+}
+function saveLog() {
+  try { localStorage.setItem(LOG_KEY, JSON.stringify(logEntries.slice(0, 500))); }
+  catch (e) { showMessage("記録を保存できませんでした（容量不足の可能性）。"); }
+}
+function renderLog() {
+  const list = $("logList"); list.innerHTML = "";
+  if (!logEntries.length) {
+    list.innerHTML = '<li style="color:var(--sub)">「この数を記録」を押すとここに残ります</li>';
+    return;
+  }
+  for (const e of logEntries.slice(0, 100)) {
+    const li = document.createElement("li");
+    const t = document.createElement("span"); t.className = "t"; t.textContent = e.time;
+    const c = document.createElement("span"); c.className = "c"; c.textContent = e.count + "個";
+    li.append(t, c); list.append(li);
+  }
+}
+$("recordBtn").addEventListener("click", () => {
+  if (lastCount === null) { showMessage("まだ数えていません。カメラか写真で表示してください。"); return; }
+  const now = new Date();
+  const pad = v => String(v).padStart(2, "0");
+  const time = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) +
+               " " + pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+  logEntries.unshift({ time, count: lastCount });
+  saveLog(); renderLog();
+  setStatus(lastCount + "個を記録しました。");
+});
+$("csvBtn").addEventListener("click", () => {
+  if (!logEntries.length) { showMessage("記録がありません。"); return; }
+  const csv = "日時,検出数\n" + logEntries.map(e => e.time + "," + e.count).join("\n") + "\n";
+  const url = URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url; a.download = "counter-log.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+$("clearLogBtn").addEventListener("click", () => {
+  if (!logEntries.length) return;
+  if (!confirm("記録をすべて消しますか？")) return;
+  logEntries = []; saveLog(); renderLog();
+});
+
+loadSettings(); writeSettingsToUI();
+loadRefs(); renderRefs();
+loadLog(); renderLog();
+ensureBox(); drawOverlay();
 </script>
 </body>
 </html>
